@@ -3,13 +3,21 @@ import { useState } from "react";
 export default function App() {
   const [city, setCity] = useState("");
   const [weather, setWeather] = useState(null);
+  const [forecast, setForecast] = useState([]); // next 3 days
+  const [tempUnit, setTempUnit] = useState("C"); // C or F
 
-  const API_KEY = "783a31afb5094ec3abb5cbe5c4a5a37d"; // Replace this
+  const API_KEY = "783a31afb5094ec3abb5cbe5c4a5a37d";
+
+  const convertTemp = (celsius) => {
+    return tempUnit === "C" ? celsius : (celsius * 9) / 5 + 32;
+  };
 
   const getWeather = async () => {
     if (!city.trim()) return;
 
     const url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric`;
+
+    const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${API_KEY}&units=metric`;
 
     try {
       const res = await fetch(url);
@@ -17,8 +25,18 @@ export default function App() {
         alert("City not found!");
         return;
       }
+
       const data = await res.json();
       setWeather(data);
+
+      // 3-day forecast
+      const fRes = await fetch(forecastUrl);
+      const fData = await fRes.json();
+
+      // Extract 1 forecast per day (24h interval → every 8 items)
+      const next3Days = fData.list.filter((_, i) => i % 8 === 0).slice(1, 4);
+      setForecast(next3Days);
+
     } catch (err) {
       console.log("Error:", err);
     }
@@ -48,7 +66,6 @@ export default function App() {
       >
         <h1 style={{ marginBottom: "20px", color: "#fff" }}>Weather App</h1>
 
-        {/* Input Box */}
         <div style={{ display: "flex", marginBottom: "20px" }}>
           <input
             value={city}
@@ -81,6 +98,22 @@ export default function App() {
           </button>
         </div>
 
+        {/* Unit Toggle */}
+        <button
+          onClick={() => setTempUnit(tempUnit === "C" ? "F" : "C")}
+          style={{
+            marginBottom: "20px",
+            padding: "8px 16px",
+            borderRadius: "8px",
+            border: "none",
+            background: "#0f172a",
+            color: "white",
+            cursor: "pointer",
+          }}
+        >
+          Switch to {tempUnit === "C" ? "Fahrenheit" : "Celsius"}
+        </button>
+
         {/* Weather Card */}
         {weather && (
           <div
@@ -97,7 +130,7 @@ export default function App() {
             <h2 style={{ marginBottom: "10px" }}>{weather.name}</h2>
 
             <p style={{ margin: "5px 0", fontSize: "18px" }}>
-              🌡 <strong>{weather.main.temp}°C</strong>
+              🌡 <strong>{convertTemp(weather.main.temp).toFixed(1)}°{tempUnit}</strong>
             </p>
             <p style={{ margin: "5px 0", fontSize: "16px" }}>
               💧 Humidity: {weather.main.humidity}%
@@ -105,6 +138,36 @@ export default function App() {
             <p style={{ margin: "5px 0", fontSize: "16px" }}>
               🌬 Wind: {weather.wind.speed} m/s
             </p>
+          </div>
+        )}
+
+        {/* Next 3 Days Forecast */}
+        {forecast.length > 0 && (
+          <div style={{ marginTop: "25px", color: "#000" }}>
+            <h3 style={{ marginBottom: "10px", color: "#fff" }}>
+              Next 3 Days Forecast
+            </h3>
+
+            {forecast.map((day, index) => (
+              <div
+                key={index}
+                style={{
+                  marginBottom: "10px",
+                  padding: "15px",
+                  borderRadius: "12px",
+                  background: "rgba(255,255,255,0.3)",
+                  backdropFilter: "blur(8px)",
+                  boxShadow: "0 4px 15px rgba(0,0,0,0.1)",
+                }}
+              >
+                <p><strong>{new Date(day.dt_txt).toDateString()}</strong></p>
+                <p>
+                  🌡 {convertTemp(day.main.temp).toFixed(1)}°{tempUnit}
+                </p>
+                <p>💧 Humidity: {day.main.humidity}%</p>
+                <p>🌬 Wind: {day.wind.speed} m/s</p>
+              </div>
+            ))}
           </div>
         )}
       </div>
